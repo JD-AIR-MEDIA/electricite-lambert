@@ -1,0 +1,54 @@
+name: Deploy Lambert Preview to Infomaniak
+
+on:
+  push:
+    branches:
+      - develop
+    paths:
+      - "deploy-package/**"
+      - ".github/workflows/deploy-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lambert-preview-deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Build single-file preview and upload via FTPS
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Rebuild preview
+        run: |
+          set -Eeuo pipefail
+          mkdir -p .build/site
+          cat deploy-package/index-part-*.txt > .build/site/index.html
+          test -s .build/site/index.html
+
+      - name: Upload Lambert preview
+        env:
+          FTP_HOST: ${{ secrets.INFOMANIAK_FTP_HOST }}
+          FTP_USER: ${{ secrets.INFOMANIAK_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.INFOMANIAK_FTP_PASSWORD }}
+        run: |
+          set -Eeuo pipefail
+          : "${FTP_HOST:?Missing INFOMANIAK_FTP_HOST}"
+          : "${FTP_USER:?Missing INFOMANIAK_FTP_USER}"
+          : "${FTP_PASSWORD:?Missing INFOMANIAK_FTP_PASSWORD}"
+
+          root=".build/site"
+          while IFS= read -r -d '' file; do
+            relative_path="${file#"$root"/}"
+            printf 'Uploading %s\n' "$relative_path"
+            curl --fail --silent --show-error \
+              --ftp-pasv --ssl-reqd --ftp-create-dirs \
+              --user "${FTP_USER}:${FTP_PASSWORD}" \
+              --upload-file "$file" \
+              "ftp://${FTP_HOST}/${relative_path}"
+          done < <(find "$root" -type f -print0)

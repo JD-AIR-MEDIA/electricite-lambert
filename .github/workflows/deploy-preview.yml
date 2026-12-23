@@ -1,4 +1,4 @@
-name: Deploy Lambert Preview to Infomaniak
+name: Deploy Lambert Preview to AIRSITE
 
 on:
   push:
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Build single-file preview and upload via FTPS
+    name: Build Lambert preview and upload to AIRSITE
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -31,24 +31,27 @@ jobs:
           cat deploy-package/index-part-*.txt > .build/site/index.html
           test -s .build/site/index.html
 
-      - name: Upload Lambert preview
+      - name: Upload Lambert into AIRSITE previews
         env:
-          FTP_HOST: ${{ secrets.INFOMANIAK_FTP_HOST }}
-          FTP_USER: ${{ secrets.INFOMANIAK_FTP_USER }}
-          FTP_PASSWORD: ${{ secrets.INFOMANIAK_FTP_PASSWORD }}
+          FTP_HOST: ${{ secrets.AIRSITE_FTP_HOST }}
+          FTP_USER: ${{ secrets.AIRSITE_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.AIRSITE_FTP_PASSWORD }}
+          AIRSITE_PREVIEW_SLUG: lambert
         run: |
           set -Eeuo pipefail
-          : "${FTP_HOST:?Missing INFOMANIAK_FTP_HOST}"
-          : "${FTP_USER:?Missing INFOMANIAK_FTP_USER}"
-          : "${FTP_PASSWORD:?Missing INFOMANIAK_FTP_PASSWORD}"
+          : "${FTP_HOST:?Missing AIRSITE_FTP_HOST}"
+          : "${FTP_USER:?Missing AIRSITE_FTP_USER}"
+          : "${FTP_PASSWORD:?Missing AIRSITE_FTP_PASSWORD}"
 
           root=".build/site"
+          destination="previews/${AIRSITE_PREVIEW_SLUG}"
+
           while IFS= read -r -d '' file; do
             relative_path="${file#"$root"/}"
-            printf 'Uploading %s\n' "$relative_path"
+            printf 'Uploading %s -> %s/%s\n' "$relative_path" "$destination" "$relative_path"
             curl --fail --silent --show-error \
               --ftp-pasv --ssl-reqd --ftp-create-dirs \
               --user "${FTP_USER}:${FTP_PASSWORD}" \
               --upload-file "$file" \
-              "ftp://${FTP_HOST}/${relative_path}"
+              "ftp://${FTP_HOST}/${destination}/${relative_path}"
           done < <(find "$root" -type f -print0)

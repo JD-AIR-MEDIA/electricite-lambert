@@ -1,0 +1,8 @@
+Options -Indexes
+
+RewriteEngine On
+
+# Toutes les requêtes du wildcard *.preview.airsite.be passent
+# par le routeur AIRSITE, qui choisit automatiquement /previews/<slug>/.
+RewriteRule ^index\.php$ - [L]
+RewriteRule ^.*$ index.php [QSA,L]

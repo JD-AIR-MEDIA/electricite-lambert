@@ -30,6 +30,9 @@ jobs:
           mkdir -p .build/site
           cat deploy-package/index-part-*.txt > .build/site/index.html
           test -s .build/site/index.html
+          # Do not replace the tested AIRSITE preview with an incomplete package.
+          # Update this checksum together with an intentional, complete source update.
+          printf "%s  %s\n" "87a519dd83df99fbe632897d840916f207b8a51d2c1d4071f971dcbc3bf8ba92" ".build/site/index.html" | sha256sum --check --strict
 
       - name: Upload Lambert into AIRSITE previews
         env:
